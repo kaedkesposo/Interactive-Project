@@ -1,0 +1,58 @@
+h1,
+h1 + p {
+  text-align: center;
+}
+
+#map {
+    display: block;
+    width: 100%;
+    max-width: 700px;
+    height: auto;
+    margin: 0 auto;
+}
+
+.map-layout {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr) 200px;
+    align-items: start;
+    gap: 16px;
+    padding: 16px;
+}
+
+#area-details {
+    grid-column: 1;
+    grid-row: 1;
+    width: 100%;
+}
+
+.map-layout #map {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+    max-width: 700px;
+    margin: 0 auto;
+}
+
+.area-card {
+    position: relative;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    padding: 10px 30px 10px 12px;
+    margin-bottom: 8px;
+}
+
+.area-card h2 {
+    font-size: 1rem;
+    margin: 0 0 6px;
+}
+
+.area-card p {
+    font-size: 0.875rem;
+    margin: 4px 0 0;
+}
+
+#map path.area-selected {
+    stroke: #111827;
+    stroke-width: 3px;
+    stroke-linejoin: round;
+}

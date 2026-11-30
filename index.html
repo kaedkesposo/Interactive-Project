@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exploring Chicago Public Schools</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <main>
+        <h1>Exploring Chicago Public Schools</h1>
+        <p>Explore school data by Chicago community area.</p>
+
+        <!-- Adding in the metric options -->
+        <fieldset>
+            <legend>Color the map by</legend>
+            <label>
+                <input type="radio" name="metric" value="growth">
+                ELA growth (effect size)
+            </label>
+            <label>
+                <input type="radio" name="metric" value="essentials">
+                5Essentials
+            </label>
+            <label>
+                <input type="radio" name="metric" value="ca">
+                Chronic Absenteeism
+            </label>
+        </fieldset>
+
+        <!-- Creating the map SVG box and side pannel for selected communiyt areas -->
+        <div class="map-layout">
+            <section id="area-details" aria-label="Selected community areas" hidden></section>
+
+            <svg id="map" viewBox="0 0 600 600" aria-labelledby="map-title">
+                <title id="map-title">Map of Chicago community areas</title>
+            </svg>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+    <script>
+        // loading in the data
+        Promise.all([
+            d3.json("data/community_areas.geojson"),
+            d3.csv("data/community_metrics.csv")
+        ]).then(([areas, metrics]) => { // standardizing the community area names for the data merge
+            const communityKey = name => name.trim().toUpperCase();
+            const metricsByCommunity = new Map(
+                metrics.map(row => [communityKey(row.community), row])
+            ); 
+            
+            // mapping chicago community areas
+            const projection = d3.geoIdentity()
+                .reflectY(true)
+                .fitExtent([[15, 15], [585, 585]], areas);
+
+            const drawPath = d3.geoPath(projection);
+            const gray = "#e5e7eb";
+
+            const paths = d3.select("#map")
+                .selectAll("path")
+                .data(areas.features)
+                .join("path")
+                .attr("d", drawPath)
+                .attr("fill", gray)
+                .attr("stroke", "#6b7280");
+
+            // creating a dictionary that contains the required variables for the 3 different metrics options
+            const metricOptions = {
+                growth: {
+                    column: "ela_growth",
+                    label: "ELA growth (effect size)",
+                    suffix: "",
+                    color: d3.scaleLinear()
+                        .domain([-0.5, 0, 0.5])
+                        .range(["#e9a23b", "#fafafa", "#2a9d8f"])
+                        .clamp(true)
+                },
+                essentials: {
+                    column: "avg_5essentials",
+                    label: "Average 5Essentials score",
+                    suffix: "",
+                    color: d3.scaleLinear()
+                        .domain([0, 100])
+                        .range(["#DEEBF7", "#084594"])
+                        .clamp(true)
+                },
+                ca: {
+                    column: "chronic_absenteeism",
+                    label: "Chronic absenteeism",
+                    suffix: "%",
+                    color: d3.scaleLinear()
+                        .domain([0, 100])
+                        .range(["#DEEBF7", "#084594"])
+                        .clamp(true)
+                }
+            };
+
+            let selectedMetric = null;
+            let selectedAreas = [];
+
+            // code for the pop-up when clicking areas
+            function getAreaRow(area) {
+                return metricsByCommunity.get(communityKey(area.properties.community));
+            }
+
+            // specifying the specific metric (one that is currently bubbled in)
+            function getMetricValue(row, metric) {
+                const value = row?.[metric.column];
+                if (value == null || value.trim() === "") return null;
+
+                const number = Number(value);
+                return Number.isFinite(number) ? number : null;
+            }
+
+            // filtering to only include the areas that are in selectedAreas, max 3!
+            function toggleArea(area) {
+                if (selectedAreas.includes(area)) {
+                    selectedAreas = selectedAreas.filter(selected => selected !== area);
+                } else if (selectedAreas.length < 3) {
+                    selectedAreas.push(area);
+                }
+
+                showAreaDetails();
+            }
+
+            function showAreaDetails() {
+                const metric = metricOptions[selectedMetric];
+                const panel = d3.select("#area-details");
+                
+                // adds the bold outline for selected
+                paths.classed("area-selected", area => selectedAreas.includes(area));
+                
+                // hides the pannel when there is no community area selected
+                panel.property("hidden", selectedAreas.length === 0);
+
+                const cards = panel.selectAll(".area-card")
+                    .data(selectedAreas, area => communityKey(area.properties.community))
+                    .join(enter => {
+                        const card = enter.append("article").attr("class", "area-card");
+                        // adding the x so we can get rid of a selected community area
+                        card.append("button")
+                            .attr("type", "button")
+                            .attr("class", "area-close")
+                            .text("×");
+                        card.append("h2");
+                        card.append("p").attr("class", "school-count");
+                        card.append("p").attr("class", "metric-value");
+                        return card;
+                    });
+
+                // get rid of the selected area
+                cards.select(".area-close")
+                    .attr("aria-label", area => `Remove ${area.properties.community}`)
+                    .on("click", (event, area) => toggleArea(area));
+
+                cards.select("h2").text(area => area.properties.community);
+
+                cards.select(".school-count")
+                    .text(area => `Number of schools: ${getAreaRow(area)?.school_count || "Unavailable"}`);
+
+                cards.select(".metric-value").text(area => {
+                    if (!metric) return "Select a metric to see its value.";
+
+                    const value = getMetricValue(getAreaRow(area), metric);
+                    const displayValue = value === null
+                        ? "Unavailable"
+                        : `${value.toFixed(2)}${metric.suffix}`;
+
+                    return `${metric.label}: ${displayValue}`;
+                });
+            }   
+
+            // coloring the map dependent on the metric selected
+            d3.selectAll('input[name="metric"]').on("click", function () {
+                selectedMetric = selectedMetric === this.value ? null : this.value;
+                this.checked = selectedMetric !== null;
+
+                const metric = metricOptions[selectedMetric];
+
+                paths.attr("fill", area => {
+                    if (!metric) return gray;
+
+                    const value = getMetricValue(getAreaRow(area), metric);
+                    return value === null ? gray : metric.color(value);
+                });
+
+                showAreaDetails();
+            });
+            paths.on("click", (event, area) => toggleArea(area));
+        });
+    </script>
+</body>
+</html>
