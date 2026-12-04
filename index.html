@@ -6,10 +6,16 @@
     <title>Exploring Chicago Public Schools</title>
     <link rel="stylesheet" href="styles.css">
 </head>
+
 <body>
     <main>
         <h1>Exploring Chicago Public Schools</h1>
         <p>Explore school data by Chicago community area.</p>
+        <p class="map-instructions">
+            Choose a metric to color the map. Click up to three community areas to compare
+            them. Switch metrics to see new values for the same areas. To remove an area,
+            click it again or use the × on its card.
+        </p>
 
         <!-- Adding in the metric options -->
         <fieldset>
@@ -28,15 +34,27 @@
             </label>
         </fieldset>
 
+    
+
+        <p id="metric-description" aria-live="polite"></p>
+
         <!-- Creating the map SVG box and side pannel for selected communiyt areas -->
         <div class="map-layout">
             <section id="area-details" aria-label="Selected community areas" hidden></section>
 
             <svg id="map" viewBox="0 0 600 600" aria-labelledby="map-title">
-                <title id="map-title">Map of Chicago community areas</title>
             </svg>
-        </div>
-    </main>
+
+            <div id="map-legend" hidden>
+                <strong id="legend-title"></strong>
+                <div id="legend-gradient"></div>
+                <div id="legend-labels"></div>
+            </div>
+        </div> <!-- closes .map-layout -->
+
+        <div id="area-tooltip" role="tooltip" hidden></div>
+
+        </main>
 
     <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
     <script>
@@ -71,6 +89,7 @@
                 growth: {
                     column: "ela_growth",
                     label: "ELA growth (effect size)",
+                    description: "This map shows the average 5Essentials score for schools in each community area. Higher scores indicate a stronger school climate.",
                     suffix: "",
                     color: d3.scaleLinear()
                         .domain([-0.5, 0, 0.5])
@@ -80,6 +99,7 @@
                 essentials: {
                     column: "avg_5essentials",
                     label: "Average 5Essentials score",
+                    description: "Shows the average 5Essentials score for schools in each community area. Higher scores indicate a stronger school climate.",
                     suffix: "",
                     color: d3.scaleLinear()
                         .domain([0, 100])
@@ -89,6 +109,7 @@
                 ca: {
                     column: "chronic_absenteeism",
                     label: "Chronic absenteeism",
+                    description: "Shows the average chronic absenteeism rate for schools in each community area. Higher rates indicate more widespread chronic absence.",
                     suffix: "%",
                     color: d3.scaleLinear()
                         .domain([0, 100])
@@ -127,6 +148,7 @@
 
             function showAreaDetails() {
                 const metric = metricOptions[selectedMetric];
+                d3.select("#metric-description").text(metric?.description ?? "");
                 const panel = d3.select("#area-details");
                 
                 // adds the bold outline for selected
@@ -172,6 +194,25 @@
                 });
             }   
 
+            function updateLegend(metric) {
+                d3.select("#map-legend").property("hidden", !metric);
+                if (!metric) return;
+
+                d3.select("#legend-title").text(metric.label);
+
+                const values = metric.color.domain();
+                const colors = metric.color.range();
+
+                d3.select("#legend-gradient")
+                    .style("background", `linear-gradient(to right, ${colors.join(", ")})`);
+
+                d3.select("#legend-labels")
+                    .selectAll("span")
+                    .data(values)
+                    .join("span")
+                    .text(value => `${value}${metric.suffix}`);
+            }
+
             // coloring the map dependent on the metric selected
             d3.selectAll('input[name="metric"]').on("click", function () {
                 selectedMetric = selectedMetric === this.value ? null : this.value;
@@ -185,11 +226,54 @@
                     const value = getMetricValue(getAreaRow(area), metric);
                     return value === null ? gray : metric.color(value);
                 });
-
+                
+                updateLegend(metric);
                 showAreaDetails();
             });
             paths.on("click", (event, area) => toggleArea(area));
-        });
+
+            const areaTooltip = d3.select("#area-tooltip");
+
+            function positionTooltip(event) {
+                const box = areaTooltip.node().getBoundingClientRect();
+                const left = Math.min(event.clientX + 12, window.innerWidth - box.width - 8);
+                const top = Math.min(event.clientY + 12, window.innerHeight - box.height - 8);
+
+                areaTooltip
+                    .style("left", `${Math.max(8, left)}px`)
+                    .style("top", `${Math.max(8, top)}px`);
+            }
+
+            paths
+                .on("pointerenter", (event, area) => {
+                    if (event.pointerType === "touch") return;
+
+                    const row = getAreaRow(area);
+                    const metric = metricOptions[selectedMetric];
+                    const lines = [
+                        area.properties.community,
+                        `Number of schools: ${row?.school_count || "Unavailable"}`
+                    ];
+
+                    if (metric) {
+                        const value = getMetricValue(row, metric);
+                        const displayValue = value === null
+                            ? "Unavailable"
+                            : `${value.toFixed(2)}${metric.suffix}`;
+
+                        lines.push(`${metric.label}: ${displayValue}`);
+                    }
+
+                    areaTooltip.text(lines.join("\n")).property("hidden", false);
+                    positionTooltip(event);
+                })
+                .on("pointermove", event => {
+                    if (!areaTooltip.property("hidden")) positionTooltip(event);
+                })
+                .on("pointerleave", () => {
+                    areaTooltip.property("hidden", true);
+                });
+                    });
     </script>
 </body>
 </html>
