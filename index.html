@@ -38,7 +38,6 @@
 
         <p id="metric-description" aria-live="polite"></p>
 
-        <!-- Creating the map SVG box and side pannel for selected communiyt areas -->
         <div class="map-layout">
             <section id="area-details" aria-label="Selected community areas" hidden></section>
 
@@ -50,7 +49,13 @@
                 <div id="legend-gradient"></div>
                 <div id="legend-labels"></div>
             </div>
-        </div> <!-- closes .map-layout -->
+
+            <section id="scatter-section">
+                <p id="scatter-message">Pick a measure to see how it relates to the others.</p>
+                    <svg id="scatter-1" class="scatter" viewBox="0 0 560 220"></svg>
+                    <svg id="scatter-2" class="scatter" viewBox="0 0 560 220"></svg>
+            </section>
+        </div>
 
         <div id="area-tooltip" role="tooltip" hidden></div>
 
@@ -61,19 +66,21 @@
         // loading in the data
         Promise.all([
             d3.json("data/community_areas.geojson"),
-            d3.csv("data/community_metrics.csv")
-        ]).then(([areas, metrics]) => { // standardizing the community area names for the data merge
+            d3.csv("data/community_metrics.csv"),
+            d3.csv("data/school_metrics.csv")
+        ]).then(([areas, metrics, schools]) => { 
             const communityKey = name => name.trim().toUpperCase();
             const metricsByCommunity = new Map(
                 metrics.map(row => [communityKey(row.community), row])
             ); 
             
             // mapping chicago community areas
-            const projection = d3.geoIdentity()
-                .reflectY(true)
-                .fitExtent([[15, 15], [585, 585]], areas);
+        const projection = d3.geoMercator()
+            .fitExtent([[15, 15], [585, 585]], areas);
 
             const drawPath = d3.geoPath(projection);
+            const [[x0, y0], [x1, y1]] = drawPath.bounds(areas);
+            d3.select("#map").attr("viewBox", `${x0 - 10} ${y0 - 10} ${x1 - x0 + 20} ${y1 - y0 + 20}`);
             const gray = "#e5e7eb";
 
             const paths = d3.select("#map")
@@ -120,6 +127,9 @@
 
             let selectedMetric = null;
             let selectedAreas = [];
+            const areaColors = ["#D55E00", "#CC79A7", "#009E73", "#E69F00", "#6A3D9A"];
+            const areaColor = new Map();
+
 
             // code for the pop-up when clicking areas
             function getAreaRow(area) {
@@ -135,15 +145,19 @@
                 return Number.isFinite(number) ? number : null;
             }
 
-            // filtering to only include the areas that are in selectedAreas, max 3!
+            // filtering to only include the areas that are in selectedAreas, max 5!
             function toggleArea(area) {
                 if (selectedAreas.includes(area)) {
                     selectedAreas = selectedAreas.filter(selected => selected !== area);
-                } else if (selectedAreas.length < 3) {
+                    areaColor.delete(area);
+                } else if (selectedAreas.length < 5) {
+                    const used = new Set(areaColor.values());
+                    areaColor.set(area, areaColors.find(color => !used.has(color)));
                     selectedAreas.push(area);
                 }
 
                 showAreaDetails();
+                updateScatters();   // new: redraw so the dots pick up the colors
             }
 
             function showAreaDetails() {
@@ -212,6 +226,85 @@
                     .join("span")
                     .text(value => `${value}${metric.suffix}`);
             }
+            
+            function schoolColor(row) {
+                const area = selectedAreas.find(a =>
+                    communityKey(a.properties.community) === communityKey(row.community));
+                return area ? areaColor.get(area) : null;
+            }
+
+
+            function drawScatter(svgSelector, xMetric, yMetric) {
+                const svg = d3.select(svgSelector);
+                svg.selectAll("*").remove();
+
+                const margin = { top: 20, right: 20, bottom: 50, left: 55 };
+                const width = 560, height = 220;
+
+                // keep only schools that have both values
+                const points = schools.filter(row =>
+                    getMetricValue(row, xMetric) !== null &&
+                    getMetricValue(row, yMetric) !== null
+                );
+
+                const x = d3.scaleLinear()
+                    .domain(d3.extent(points, row => getMetricValue(row, xMetric))).nice()
+                    .range([margin.left, width - margin.right]);
+                const y = d3.scaleLinear()
+                    .domain(d3.extent(points, row => getMetricValue(row, yMetric))).nice()
+                    .range([height - margin.bottom, margin.top]);
+
+                svg.append("g")
+                    .attr("transform", `translate(0, ${height - margin.bottom})`)
+                    .call(d3.axisBottom(x));
+                svg.append("g")
+                    .attr("transform", `translate(${margin.left}, 0)`)
+                    .call(d3.axisLeft(y));
+
+                svg.append("text")
+                    .attr("x", (margin.left + width - margin.right) / 2)
+                    .attr("y", height - 10)
+                    .attr("text-anchor", "middle")
+                    .text(xMetric.label);
+                svg.append("text")
+                    .attr("transform", `translate(14, ${(margin.top + height - margin.bottom) / 2}) rotate(-90)`)
+                    .attr("text-anchor", "middle")
+                    .text(yMetric.label);
+
+                svg.append("g")
+                    .selectAll("circle")
+                    .data(points)
+                    .join("circle")
+                    .attr("cx", row => x(getMetricValue(row, xMetric)))
+                    .attr("cy", row => y(getMetricValue(row, yMetric)))
+                    .attr("r", row => schoolColor(row) ? 4.5 : 3.5)
+                    .attr("fill", row => schoolColor(row) ?? "#6b7280")
+                    .attr("opacity", row => schoolColor(row) ? 0.9 : (selectedAreas.length ? 0.2 : 0.4))
+                    .sort((a, b) => d3.ascending(schoolColor(a) !== null, schoolColor(b) !== null))
+                    .on("pointerenter", (event, row) => {
+                        const lines = [
+                            row["School Name"],
+                            row.community,
+                            `${xMetric.label}: ${getMetricValue(row, xMetric).toFixed(2)}${xMetric.suffix}`,
+                            `${yMetric.label}: ${getMetricValue(row, yMetric).toFixed(2)}${yMetric.suffix}`
+                        ];
+                        areaTooltip.text(lines.join("\n")).property("hidden", false);
+                        positionTooltip(event);
+                    })
+                    .on("pointermove", positionTooltip)
+                    .on("pointerleave", () => areaTooltip.property("hidden", true));
+            }
+
+            function updateScatters() {
+                d3.selectAll(".scatter").selectAll("*").remove();
+                d3.select("#scatter-message").property("hidden", selectedMetric !== null);
+                if (!selectedMetric) return;
+
+                // the selected metric is always x; the other two take turns as y
+                const others = Object.keys(metricOptions).filter(id => id !== selectedMetric);
+                drawScatter("#scatter-1", metricOptions[selectedMetric], metricOptions[others[0]]);
+                drawScatter("#scatter-2", metricOptions[selectedMetric], metricOptions[others[1]]);
+            }
 
             // coloring the map dependent on the metric selected
             d3.selectAll('input[name="metric"]').on("click", function () {
@@ -229,6 +322,7 @@
                 
                 updateLegend(metric);
                 showAreaDetails();
+                updateScatters();
             });
             paths.on("click", (event, area) => toggleArea(area));
 

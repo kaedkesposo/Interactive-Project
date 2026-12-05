@@ -13,10 +13,20 @@ h1 + p {
 
 .map-layout {
     display: grid;
-    grid-template-columns: 200px minmax(0, 1fr) 200px;
+    grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1.2fr);   
     align-items: start;
-    gap: 16px;
+    gap: 32px;     
     padding: 16px;
+}
+
+#scatter-section {
+    grid-column: 3;
+    grid-row: 1 / span 2;  
+}
+
+.scatter {
+    display: block;
+    width: 100%;
 }
 
 #area-details {
@@ -29,8 +39,9 @@ h1 + p {
     grid-column: 2;
     grid-row: 1;
     width: 100%;
-    max-width: 700px;
-    margin: 0 auto;
+    max-width: 520px;   /* was 420px */
+    max-height: calc(100vh - 300px);   /* new */
+    margin: 0 auto;     /* centered in its column again, instead of pinned left */
 }
 
 .area-card {
@@ -96,3 +107,10 @@ h1 + p {
     line-height: 1.4;
     box-shadow: 0 2px 8px #0002;
 }
+
+#map path:hover { stroke-width: 2px; }
+
+
+
+
+
