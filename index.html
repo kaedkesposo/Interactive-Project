@@ -9,57 +9,77 @@
 
 <body>
     <main>
-        <h1>Exploring Chicago Public Schools</h1>
-        <p>Explore school data by Chicago community area.</p>
-        <p class="map-instructions">
-            Choose a metric to color the map. Click up to three community areas to compare
-            them. Switch metrics to see new values for the same areas. To remove an area,
-            click it again or use the × on its card.
-        </p>
+        <header class="banner">
+            <div class="banner-title">
+                <h1>Exploring Chicago Public Schools</h1>
+                <p class="intro">
+                    Compare ELA growth, school climate, and chronic absenteeism across Chicago's 77 community areas.
+                </p>
+            </div>
 
-        <!-- Adding in the metric options -->
-        <fieldset>
-            <legend>Color the map by</legend>
-            <label>
-                <input type="radio" name="metric" value="growth">
-                ELA growth (effect size)
-            </label>
-            <label>
-                <input type="radio" name="metric" value="essentials">
-                5Essentials
-            </label>
-            <label>
-                <input type="radio" name="metric" value="ca">
-                Chronic Absenteeism
-            </label>
-        </fieldset>
+            <section class="guide" aria-labelledby="guide-title">
+                <h2 id="guide-title">How to use this page</h2>
+                <ol>
+                    <li>
+                        <strong>Pick a measure.</strong>
+                        It colors the map and becomes the horizontal axis of both charts.
+                        Click it again to clear.
+                    </li>
+                    <li>
+                        <strong>Hover to explore.</strong>
+                        Over the map, you'll see an area's name, number of schools, and value.
+                        Over a dot, you'll see one school.
+                    </li>
+                    <li>
+                        <strong>Click up to five areas to compare them.</strong>
+                        Each gets a card and an outline on the map, and its schools turn a color
+                        of their own in the charts. Click an area again, or use the × on its card, to remove it.
+                    </li>
+                </ol>
+            </section>
+        </header>
 
-    
+        <section class="control-bar">
+            <fieldset>
+                <legend>Color the map by</legend>
+                <label>
+                    <input type="radio" name="metric" value="growth">
+                    ELA growth (effect size)
+                </label>
+                <label>
+                    <input type="radio" name="metric" value="essentials">
+                    5Essentials
+                </label>
+                <label>
+                    <input type="radio" name="metric" value="ca">
+                    Chronic Absenteeism
+                </label>
+            </fieldset>
+
+            <div id="map-legend">
+                <strong id="legend-title"></strong>
+                <div id="legend-gradient"></div>
+                <div id="legend-labels"></div>
+            </div>
+        </section>
 
         <p id="metric-description" aria-live="polite"></p>
 
         <div class="map-layout">
             <section id="area-details" aria-label="Selected community areas" hidden></section>
 
-            <svg id="map" viewBox="0 0 600 600" aria-labelledby="map-title">
-            </svg>
-
-            <div id="map-legend" hidden>
-                <strong id="legend-title"></strong>
-                <div id="legend-gradient"></div>
-                <div id="legend-labels"></div>
-            </div>
+            <svg id="map" viewBox="0 0 600 600" role="img"
+                aria-label="Map of Chicago's 77 community areas"></svg>
 
             <section id="scatter-section">
-                <p id="scatter-message">Pick a measure to see how it relates to the others.</p>
-                    <svg id="scatter-1" class="scatter" viewBox="0 0 560 220"></svg>
-                    <svg id="scatter-2" class="scatter" viewBox="0 0 560 220"></svg>
+                <svg id="scatter-1" class="scatter" viewBox="0 0 560 220"></svg>
+                <svg id="scatter-2" class="scatter" viewBox="0 0 560 220"></svg>
+                <p class="chart-note">Each dot is one school. Gray dots are schools in areas you haven't picked.</p>
             </section>
         </div>
 
         <div id="area-tooltip" role="tooltip" hidden></div>
-
-        </main>
+    </main>
 
     <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
     <script>
@@ -96,7 +116,7 @@
                 growth: {
                     column: "ela_growth",
                     label: "ELA growth (effect size)",
-                    description: "This map shows the average 5Essentials score for schools in each community area. Higher scores indicate a stronger school climate.",
+                    description: "Shows the average ELA growth (effect size) for schools in each community area. Teal areas are above zero, which means more growth. Orange areas are below zero.",
                     suffix: "",
                     color: d3.scaleLinear()
                         .domain([-0.5, 0, 0.5])
@@ -192,6 +212,7 @@
                     .on("click", (event, area) => toggleArea(area));
 
                 cards.select("h2").text(area => area.properties.community);
+                cards.style("border-left", area => `6px solid ${areaColor.get(area)}`);
 
                 cards.select(".school-count")
                     .text(area => `Number of schools: ${getAreaRow(area)?.school_count || "Unavailable"}`);
@@ -209,8 +230,12 @@
             }   
 
             function updateLegend(metric) {
-                d3.select("#map-legend").property("hidden", !metric);
-                if (!metric) return;
+                if (!metric) {
+                    d3.select("#legend-title").text("Pick a measure to see the color scale");
+                    d3.select("#legend-gradient").style("background", null);
+                    d3.select("#legend-labels").selectAll("span").remove();
+                    return;
+                }
 
                 d3.select("#legend-title").text(metric.label);
 
@@ -295,10 +320,29 @@
                     .on("pointerleave", () => areaTooltip.property("hidden", true));
             }
 
+            function drawPlaceholder(svgSelector) {
+                const svg = d3.select(svgSelector);
+                svg.selectAll("*").remove();
+
+                svg.append("rect")
+                    .attr("x", 55).attr("y", 20)
+                    .attr("width", 485).attr("height", 150)
+                    .attr("fill", "#f9fafb")
+                    .attr("stroke", "#d1d5db")
+                    .attr("stroke-dasharray", "4 3");
+                svg.append("text")
+                    .attr("x", 297.5).attr("y", 100)
+                    .attr("text-anchor", "middle")
+                    .attr("fill", "#6b7280")
+                    .text("Pick a measure to fill this chart");
+            }
+
             function updateScatters() {
-                d3.selectAll(".scatter").selectAll("*").remove();
-                d3.select("#scatter-message").property("hidden", selectedMetric !== null);
-                if (!selectedMetric) return;
+                if (!selectedMetric) {
+                    drawPlaceholder("#scatter-1");
+                    drawPlaceholder("#scatter-2");
+                    return;
+                }
 
                 // the selected metric is always x; the other two take turns as y
                 const others = Object.keys(metricOptions).filter(id => id !== selectedMetric);
@@ -367,7 +411,10 @@
                 .on("pointerleave", () => {
                     areaTooltip.property("hidden", true);
                 });
-                    });
+
+                updateLegend(null);
+                updateScatters();
+            });
     </script>
 </body>
 </html>
