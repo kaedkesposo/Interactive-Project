@@ -9,14 +9,16 @@
 
 <body>
     <main>
+        <!-- title + instruction banner at the top -->
         <header class="banner">
+            <!-- title + subtitle -->
             <div class="banner-title">
                 <h1>Exploring Chicago Public Schools</h1>
                 <p class="intro">
                     Compare ELA growth, school climate, and chronic absenteeism across Chicago's 77 community areas.
                 </p>
             </div>
-
+            <!-- instructions -->
             <section class="guide" aria-labelledby="guide-title">
                 <h2 id="guide-title">How to use this page</h2>
                 <ol>
@@ -39,6 +41,7 @@
             </section>
         </header>
 
+        <!-- metric selection bar + legend -->
         <section class="control-bar">
             <fieldset>
                 <legend>Color the map by</legend>
@@ -63,8 +66,10 @@
             </div>
         </section>
 
+        <!-- changing description depending on the selected metric -->
         <p id="metric-description" aria-live="polite"></p>
 
+        <!-- creating the main portion of the page, defining the three differenet sections (selected areas, map, scatters) -->
         <div class="map-layout">
             <section id="area-details" aria-label="Selected community areas" hidden></section>
 
@@ -94,10 +99,10 @@
                 metrics.map(row => [communityKey(row.community), row])
             ); 
             
-            // mapping chicago community areas
+        // mapping chicago community areas
         const projection = d3.geoMercator()
             .fitExtent([[15, 15], [585, 585]], areas);
-
+            
             const drawPath = d3.geoPath(projection);
             const [[x0, y0], [x1, y1]] = drawPath.bounds(areas);
             d3.select("#map").attr("viewBox", `${x0 - 10} ${y0 - 10} ${x1 - x0 + 20} ${y1 - y0 + 20}`);
@@ -139,8 +144,8 @@
                     description: "Shows the average chronic absenteeism rate for schools in each community area. Higher rates indicate more widespread chronic absence.",
                     suffix: "%",
                     color: d3.scaleLinear()
-                        .domain([0, 100])
-                        .range(["#DEEBF7", "#084594"])
+                        .domain([0,100])
+                        .range(["#fef0d9", "#b30000"])
                         .clamp(true)
                 }
             };
