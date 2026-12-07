@@ -79,8 +79,13 @@
         <div class="map-layout">
             <section id="area-details" aria-label="Selected community areas" hidden></section>
 
-            <svg id="map" viewBox="0 0 600 600" role="img"
-                aria-label="Map of Chicago's 77 community areas"></svg>
+            <figure class="map-block">
+                <svg id="map" viewBox="0 0 600 600" role="img"
+                    aria-label="Map of Chicago's 77 community areas"></svg>
+                <p class="map-note">
+                    Area values are averages across the schools in each community area that have a score, so they show patterns, not causes. Four schools with no community area listed are left out.
+                </p>
+            </figure>
 
             <section id="scatter-section">
                 <svg id="scatter-1" class="scatter" viewBox="0 0 560 220"></svg>
@@ -530,19 +535,19 @@
                 updateDescription(null);
             });
     </script>
+    
 
 <footer class="sources">
     <h2>Data sources</h2>
     <ul>
-        <li><strong>ELA growth:</strong> Chicago Public Schools. "Academic Progress Indicator (student growth)," SY2023-24. <a href="https://www.cps.edu/about/district-data/metrics/" target="_blank" rel="noopener">cps.edu/about/district-data/metrics</a>. Accessed [DATE].</li>
+        <li><strong>ELA growth:</strong> Chicago Public Schools. "Academic Progress Indicator (student growth)," SY2023-24. <a href="https://www.cps.edu/about/district-data/metrics/" target="_blank" rel="noopener">cps.edu/about/district-data/metrics</a>.</li>
 
-        <li><strong>Chronic absenteeism:</strong> Illinois State Board of Education. "Chronic absence rates by school," 2023-24, Illinois Report Card. <a href="https://www.isbe.net/pages/illinois-state-report-card-data.aspx" target="_blank" rel="noopener">isbe.net</a>. Accessed [DATE].</li>
+        <li><strong>Chronic absenteeism:</strong> Illinois State Board of Education. "Chronic absence rates by school," 2023-24, Illinois Report Card. <a href="https://www.isbe.net/pages/illinois-state-report-card-data.aspx" target="_blank" rel="noopener">isbe.net</a>.</li>
 
-        <li><strong>5Essentials:</strong> UChicago Impact. "5Essentials survey scores," 2024. <a href="https://reports.uchicagoimpact.org/" target="_blank" rel="noopener">reports.uchicagoimpact.org</a> (collected while publicly accessible; the site now requires a login). Accessed [DATE].</li>
+        <li><strong>5Essentials:</strong> UChicago Impact. "5Essentials survey scores," 2024. <a href="https://reports.uchicagoimpact.org/" target="_blank" rel="noopener">reports.uchicagoimpact.org</a> (collected while publicly accessible; the site now requires a login).</li>
 
-        <li><strong>Map boundaries:</strong> City of Chicago. "Boundaries - Community Areas." <a href="https://data.cityofchicago.org/Facilities-Geographic-Boundaries/Boundaries-Community-Areas/igwz-8jzy/about_data" target="_blank" rel="noopener">data.cityofchicago.org</a>. Accessed [DATE].</li>
+        <li><strong>Map boundaries:</strong> City of Chicago. "Boundaries - Community Areas." <a href="https://data.cityofchicago.org/Facilities-Geographic-Boundaries/Boundaries-Community-Areas/igwz-8jzy/about_data" target="_blank" rel="noopener">data.cityofchicago.org</a>.</li>
     </ul>
-    <p>Area values are averages across the schools in each community area that have a score, so they show patterns, not causes. Four schools with no community area listed are left out. Built with <a href="https://d3js.org" target="_blank" rel="noopener">D3.js</a>.</p>
 </footer>
 
 

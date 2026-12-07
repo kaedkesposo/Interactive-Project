@@ -151,7 +151,6 @@ h1 + p {
 .area-card h2 { font-size: 1rem; margin: 2px 0; }
 
 
-/* ---------- page and boxes ---------- */
 body { background: #f3f6f9; margin: 0; }
 
 .banner {
@@ -207,9 +206,9 @@ body { background: #f3f6f9; margin: 0; }
 .control-bar fieldset { margin: 0; padding: 0; border: 0; }
 .control-bar #map-legend { width: 280px; margin: 0; }
 
-/* ---------- metric description + "more" popover ---------- */
+
 .metric-info {
-    position: relative;                 /* the popover is positioned against this */
+    position: relative;
     display: flex;
     align-items: baseline;
     gap: 16px;
@@ -227,7 +226,6 @@ body { background: #f3f6f9; margin: 0; }
 }
 
 #metric-more-body {
-    position: absolute;                 /* floats over the page, so nothing gets pushed down */
     top: 100%;
     left: 0;
     z-index: 5;
@@ -242,16 +240,14 @@ body { background: #f3f6f9; margin: 0; }
 
 #metric-more-body p { margin: 8px 0; }
 
-/* the body only shows while the <details> is open */
+
 #metric-more:not([open]) #metric-more-body { display: none; }
 
-
-/* ---------- fitting it on one screen ---------- */
-.map-layout #map { max-height: calc(100vh - 330px); }
+.map-layout #map { max-height: calc(100vh - 413px); }  
 
 #scatter-section {
     grid-column: 3;
-    grid-row: 1;               /* was "1 / span 2", since the legend row is gone */
+    grid-row: 1;             
     background: #fff;
     border: 1px solid #d1d5db;
     border-radius: 6px;
@@ -279,7 +275,7 @@ body { background: #f3f6f9; margin: 0; }
     font-size: 11px;
     font-weight: 600;
     fill: #1f2937;
-    paint-order: stroke;               /* draw the white outline behind the letters */
+    paint-order: stroke;            
     stroke: rgba(255, 255, 255, 0.9);
     stroke-width: 3px;
     stroke-linejoin: round;
@@ -310,3 +306,34 @@ body { background: #f3f6f9; margin: 0; }
 .sources li { margin-bottom: 2px; }
 .sources p { margin: 0; }
 .sources a { color: #0b5394; }
+
+.data-note {
+    margin: 16px 16px 0;
+    font-size: 0.875rem;
+    color: #374151;
+}
+.map-block {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: stretch;        
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    background: #fff;          
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 8px;
+}
+
+.map-note {
+    margin: auto auto 0;   
+    max-width: 520px;
+    font-size: 0.8125rem;
+    color: #4b5563;
+    text-align: center;
+}
+
+#scatter-section { align-self: stretch; display: flex; flex-direction: column; }
+.chart-note { margin-top: auto; padding-top: 4px; }
+
+.map-layout #map { max-height: calc(100vh - 395px); }  
