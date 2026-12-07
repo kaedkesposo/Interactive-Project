@@ -67,7 +67,13 @@
         </section>
 
         <!-- changing description depending on the selected metric -->
-        <p id="metric-description" aria-live="polite"></p>
+        <div class="metric-info">
+            <p id="metric-description" aria-live="polite"></p>
+            <details id="metric-more" hidden>
+                <summary>More about this measure</summary>
+                <div id="metric-more-body"></div>
+            </details>
+        </div>
 
         <!-- creating the main portion of the page, defining the three differenet sections (selected areas, map, scatters) -->
         <div class="map-layout">
@@ -105,7 +111,11 @@
             
             const drawPath = d3.geoPath(projection);
             const [[x0, y0], [x1, y1]] = drawPath.bounds(areas);
-            d3.select("#map").attr("viewBox", `${x0 - 10} ${y0 - 10} ${x1 - x0 + 20} ${y1 - y0 + 20}`);
+
+            // adding padding so that we can add the reference points
+            const pad = { left: 10, right: 80, top: 10, bottom: 10 };
+            d3.select("#map").attr("viewBox",
+                `${x0 - pad.left} ${y0 - pad.top} ${x1 - x0 + pad.left + pad.right} ${y1 - y0 + pad.top + pad.bottom}`);
             const gray = "#e5e7eb";
 
             const paths = d3.select("#map")
@@ -116,45 +126,108 @@
                 .attr("fill", gray)
                 .attr("stroke", "#6b7280");
 
+            
+            const featureByName = new Map(
+                areas.features.map(f => [communityKey(f.properties.community), f])
+            );
+
+            const labelSpots = [
+                { key: "OHARE",         text: "O'Hare",        dx: -18 },
+                { key: "ROGERS PARK",   text: "Rogers Park",   dx: 16,  dy: -4, side: "right" },
+                { key: "LINCOLN PARK",  text: "Lincoln Park",  dx: 30,          side: "right" },
+                { key: "LOOP",          text: "The Loop",      dx: 22,  dy: 6,  side: "right" },
+                { key: "AUSTIN",        text: "Austin",        dx: -34,         side: "left" },
+                { key: "CLEARING",      text: "Clearing",      dx: -34, dy: 20, side: "left"},
+                { key: "HYDE PARK",     text: "Hyde Park",     dx: 22,  dy: 4,  side: "right" },
+                { key: "SOUTH CHICAGO", text: "South Chicago", dx: 33,  dy: -2, side: "right" }
+            ].map(spot => {
+                const [cx, cy] = drawPath.centroid(featureByName.get(spot.key));
+                return { ...spot, cx, cy, x: cx + (spot.dx ?? 0), y: cy + (spot.dy ?? 0) };
+            });
+
+            const sideInfo = {
+                right: { anchor: "start", dir: 1 },
+                left:  { anchor: "end",   dir: -1 }
+            };
+
+            const labelLayer = d3.select("#map").append("g").attr("class", "map-labels");
+
+            labelLayer.selectAll("line")
+                .data(labelSpots.filter(spot => spot.side))
+                .join("line")
+                .attr("class", "label-leader")
+                .attr("x1", spot => spot.cx).attr("y1", spot => spot.cy)
+                .attr("x2", spot => spot.x - sideInfo[spot.side].dir * 3)
+                .attr("y2", spot => spot.y - 3);
+
+            labelLayer.selectAll("text")
+                .data(labelSpots)
+                .join("text")
+                .attr("class", "map-label")
+                .attr("x", spot => spot.x).attr("y", spot => spot.y)
+                .attr("text-anchor", spot => sideInfo[spot.side]?.anchor ?? "middle")
+                .text(spot => spot.text);
+
+
             // creating a dictionary that contains the required variables for the 3 different metrics options
             const metricOptions = {
                 growth: {
                     column: "ela_growth",
                     label: "ELA growth (effect size)",
-                    description: "Shows the average ELA growth (effect size) for schools in each community area. Teal areas are above zero, which means more growth. Orange areas are below zero.",
+                    description: "ELA growth vs. typical growth statewide for students who started at a similar level. Teal areas grew more, orange areas less.",
                     suffix: "",
                     color: d3.scaleLinear()
                         .domain([-0.5, 0, 0.5])
                         .range(["#e9a23b", "#fafafa", "#2a9d8f"])
-                        .clamp(true)
+                        .clamp(true),
+                    more: [
+                        "CPS's Academic Progress Indicator (API) is its student growth measure. It tracks the change in a student's achievement, using NCE (normal curve equivalent) scores, between the previous year and the current one.",
+                        "Effect size is the difference between that growth and typical growth across the state for students who started at a similar level. Zero means about typical, above zero means more growth than typical, and below zero means less.",
+                        "Because it compares students who started at similar levels, it measures progress, not where a school's scores stand. A school can have strong growth and low scores, or the reverse."
+                    ],
+                    link: { text: "CPS district data: metrics", url: "https://www.cps.edu/about/district-data/metrics/" },
+
                 },
                 essentials: {
                     column: "avg_5essentials",
                     label: "Average 5Essentials score",
-                    description: "Shows the average 5Essentials score for schools in each community area. Higher scores indicate a stronger school climate.",
+                    description: "School climate from teacher and student surveys: leaders, teachers, families, environment, instruction. Darker blue is stronger.",
                     suffix: "",
                     color: d3.scaleLinear()
                         .domain([0, 100])
                         .range(["#DEEBF7", "#084594"])
-                        .clamp(true)
+                        .clamp(true),
+                    more: [
+                        "5Essentials is a yearly survey of teachers and students (students in grades 4 to 12), developed by researchers at the University of Chicago. It looks at five things: effective leaders, collaborative teachers, involved families, a supportive environment, and ambitious instruction.",
+                        "Higher scores mean teachers and students describe a stronger school climate. UChicago research found that schools strong in several of the five were much more likely to improve over time.",
+                        "Scores come from survey answers, and a school needs enough responses to get a report, so schools with too few responses have no score here."
+                    ],
+                    link: { text: "About the 5Essentials", url: "https://uchicagoimpact.org/our-offerings/5essentials" },
+
                 },
                 ca: {
                     column: "chronic_absenteeism",
                     label: "Chronic absenteeism",
-                    description: "Shows the average chronic absenteeism rate for schools in each community area. Higher rates indicate more widespread chronic absence.",
+                    description: "The share of students who miss 10% or more of school days. Darker red means more students are regularly absent.",
                     suffix: "%",
                     color: d3.scaleLinear()
                         .domain([0,100])
                         .range(["#fef0d9", "#b30000"])
-                        .clamp(true)
+                        .clamp(true),
+                    more: [
+                        "A student counts as chronically absent after missing 10% or more of the school year, which is about 18 days. Excused and unexcused absences both count.",
+                        "The map shows the average of each area's school rates.",
+                    ],
+                    link: { text: "CPS on chronic absenteeism", url: "https://www.cps.edu/schools/student-attendance/chronic-absenteeism/" },
                 }
             };
 
             let selectedMetric = null;
+            const idleDescription = "Pick a measure above. Map colors are area averages across schools; chart dots are individual schools.";
+            
             let selectedAreas = [];
             const areaColors = ["#D55E00", "#CC79A7", "#009E73", "#E69F00", "#6A3D9A"];
             const areaColor = new Map();
-
 
             // code for the pop-up when clicking areas
             function getAreaRow(area) {
@@ -170,6 +243,31 @@
                 return Number.isFinite(number) ? number : null;
             }
 
+            // the one-line description, plus the longer "More about this measure" popover
+            function updateDescription(metric) {
+                d3.select("#metric-description").text(metric?.description ?? idleDescription);
+
+                d3.select("#metric-more")
+                    .property("hidden", !metric)
+                    .property("open", false);       // start closed whenever the measure changes
+
+                const body = d3.select("#metric-more-body").html("");
+                if (!metric) return;
+
+                body.selectAll("p")
+                    .data(metric.more)
+                    .join("p")
+                    .text(paragraph => paragraph);
+
+                body.append("p")
+                    .attr("class", "more-link")
+                    .append("a")
+                    .attr("href", metric.link.url)
+                    .attr("target", "_blank")
+                    .attr("rel", "noopener")
+                    .text(`${metric.link.text} (opens in a new tab)`);
+            }
+
             // filtering to only include the areas that are in selectedAreas, max 5!
             function toggleArea(area) {
                 if (selectedAreas.includes(area)) {
@@ -181,13 +279,13 @@
                     selectedAreas.push(area);
                 }
 
+                // after defining the community areas, update the map color and sscatters
                 showAreaDetails();
-                updateScatters();   // new: redraw so the dots pick up the colors
+                updateScatters();  
             }
 
             function showAreaDetails() {
                 const metric = metricOptions[selectedMetric];
-                d3.select("#metric-description").text(metric?.description ?? "");
                 const panel = d3.select("#area-details");
                 
                 // adds the bold outline for selected
@@ -216,6 +314,7 @@
                     .attr("aria-label", area => `Remove ${area.properties.community}`)
                     .on("click", (event, area) => toggleArea(area));
 
+                // adding the scatter plot colors to the community area boxes
                 cards.select("h2").text(area => area.properties.community);
                 cards.style("border-left", area => `6px solid ${areaColor.get(area)}`);
 
@@ -234,6 +333,7 @@
                 });
             }   
 
+            // udpate the legend based on the selected metric
             function updateLegend(metric) {
                 if (!metric) {
                     d3.select("#legend-title").text("Pick a measure to see the color scale");
@@ -257,6 +357,7 @@
                     .text(value => `${value}${metric.suffix}`);
             }
             
+            // maps a community area to a color
             function schoolColor(row) {
                 const area = selectedAreas.find(a =>
                     communityKey(a.properties.community) === communityKey(row.community));
@@ -277,6 +378,7 @@
                     getMetricValue(row, yMetric) !== null
                 );
 
+                // takes the metric scale and turns it to pixel scale
                 const x = d3.scaleLinear()
                     .domain(d3.extent(points, row => getMetricValue(row, xMetric))).nice()
                     .range([margin.left, width - margin.right]);
@@ -290,7 +392,8 @@
                 svg.append("g")
                     .attr("transform", `translate(${margin.left}, 0)`)
                     .call(d3.axisLeft(y));
-
+                
+                // adds the axis titles
                 svg.append("text")
                     .attr("x", (margin.left + width - margin.right) / 2)
                     .attr("y", height - 10)
@@ -301,6 +404,7 @@
                     .attr("text-anchor", "middle")
                     .text(yMetric.label);
 
+                // add the dots to the scatter plot, selecting the color and making the selected community area dots bigger
                 svg.append("g")
                     .selectAll("circle")
                     .data(points)
@@ -311,6 +415,7 @@
                     .attr("fill", row => schoolColor(row) ?? "#6b7280")
                     .attr("opacity", row => schoolColor(row) ? 0.9 : (selectedAreas.length ? 0.2 : 0.4))
                     .sort((a, b) => d3.ascending(schoolColor(a) !== null, schoolColor(b) !== null))
+                    // add tooltip for the dots in the scatter plot
                     .on("pointerenter", (event, row) => {
                         const lines = [
                             row["School Name"],
@@ -325,6 +430,7 @@
                     .on("pointerleave", () => areaTooltip.property("hidden", true));
             }
 
+            // create a place holder for the scatter plots so the page doesn't look empty before a metric is selected
             function drawPlaceholder(svgSelector) {
                 const svg = d3.select(svgSelector);
                 svg.selectAll("*").remove();
@@ -349,7 +455,7 @@
                     return;
                 }
 
-                // the selected metric is always x; the other two take turns as y
+                // the selected metric is always x, the other two are the y
                 const others = Object.keys(metricOptions).filter(id => id !== selectedMetric);
                 drawScatter("#scatter-1", metricOptions[selectedMetric], metricOptions[others[0]]);
                 drawScatter("#scatter-2", metricOptions[selectedMetric], metricOptions[others[1]]);
@@ -370,11 +476,13 @@
                 });
                 
                 updateLegend(metric);
+                updateDescription(metric);
                 showAreaDetails();
                 updateScatters();
             });
             paths.on("click", (event, area) => toggleArea(area));
 
+            // creates the tool tip box
             const areaTooltip = d3.select("#area-tooltip");
 
             function positionTooltip(event) {
@@ -386,7 +494,7 @@
                     .style("left", `${Math.max(8, left)}px`)
                     .style("top", `${Math.max(8, top)}px`);
             }
-
+            
             paths
                 .on("pointerenter", (event, area) => {
                     if (event.pointerType === "touch") return;
@@ -416,10 +524,27 @@
                 .on("pointerleave", () => {
                     areaTooltip.property("hidden", true);
                 });
-
+                // creates the empty starting state when the page loads in 
                 updateLegend(null);
                 updateScatters();
+                updateDescription(null);
             });
     </script>
+
+<footer class="sources">
+    <h2>Data sources</h2>
+    <ul>
+        <li><strong>ELA growth:</strong> Chicago Public Schools. "Academic Progress Indicator (student growth)," SY2023-24. <a href="https://www.cps.edu/about/district-data/metrics/" target="_blank" rel="noopener">cps.edu/about/district-data/metrics</a>. Accessed [DATE].</li>
+
+        <li><strong>Chronic absenteeism:</strong> Illinois State Board of Education. "Chronic absence rates by school," 2023-24, Illinois Report Card. <a href="https://www.isbe.net/pages/illinois-state-report-card-data.aspx" target="_blank" rel="noopener">isbe.net</a>. Accessed [DATE].</li>
+
+        <li><strong>5Essentials:</strong> UChicago Impact. "5Essentials survey scores," 2024. <a href="https://reports.uchicagoimpact.org/" target="_blank" rel="noopener">reports.uchicagoimpact.org</a> (collected while publicly accessible; the site now requires a login). Accessed [DATE].</li>
+
+        <li><strong>Map boundaries:</strong> City of Chicago. "Boundaries - Community Areas." <a href="https://data.cityofchicago.org/Facilities-Geographic-Boundaries/Boundaries-Community-Areas/igwz-8jzy/about_data" target="_blank" rel="noopener">data.cityofchicago.org</a>. Accessed [DATE].</li>
+    </ul>
+    <p>Area values are averages across the schools in each community area that have a score, so they show patterns, not causes. Four schools with no community area listed are left out. Built with <a href="https://d3js.org" target="_blank" rel="noopener">D3.js</a>.</p>
+</footer>
+
+
 </body>
 </html>
